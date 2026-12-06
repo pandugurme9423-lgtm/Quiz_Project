@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4 fade-up">
+  <div>
+    <p class="text-muted-glass mb-1">{% now "l, F j" %}</p>
+    <h1 class="h2 fw-bold mb-0">Hello, {{ user.full_name|default:user.email }} 👋</h1>
+  </div>
+  <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-gradient px-4"><i class="bi bi-play-fill me-1"></i>Start a quiz</a>
+</div>
+
+{# ---------- Global platform stats ---------- #}
+<h2 class="h6 text-uppercase text-muted-glass fw-semibold mb-3" style="letter-spacing:.08em;">Platform at a glance</h2>
+<div class="row g-3 g-lg-4 mb-5">
+  <div class="col-12 col-md-4 fade-up" style="animation-delay:.05s">
+    <div class="glass stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-icon-blue"><i class="bi bi-people-fill"></i></div>
+      <div>
+        <div class="stat-value">{{ stats.learners }}</div>
+        <div class="stat-label">Total Learners</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4 fade-up" style="animation-delay:.1s">
+    <div class="glass stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-icon-purple"><i class="bi bi-ui-checks-grid"></i></div>
+      <div>
+        <div class="stat-value">{{ stats.quizzes_taken }}</div>
+        <div class="stat-label">Total Quizzes Taken</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4 fade-up" style="animation-delay:.15s">
+    <div class="glass stat-card d-flex align-items-center gap-3">
+      <div class="stat-icon bg-icon-orange"><i class="bi bi-award-fill"></i></div>
+      <div>
+        <div class="stat-value">{{ stats.certificates }}</div>
+        <div class="stat-label">Total Certificates Earned</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- Personal stats ---------- #}
+<h2 class="h6 text-uppercase text-muted-glass fw-semibold mb-3" style="letter-spacing:.08em;">Your progress</h2>
+<div class="row g-3 g-lg-4 mb-5">
+  <div class="col-12 col-lg-4 fade-up" style="animation-delay:.2s">
+    <div class="glass stat-card text-center d-flex flex-column justify-content-center">
+      <i class="bi bi-fire streak-flame {% if not streak %}inactive{% endif %}"></i>
+      <div class="stat-value mt-2">{{ streak }} day{{ streak|pluralize }}</div>
+      <div class="stat-label">Current Daily Streak</div>
+      <div class="small text-muted-glass mt-2">
+        {% if user.last_quiz_date %}
+          Last quiz: {{ user.last_quiz_date|date:"M j, Y" }}
+        {% else %}
+          Complete a quiz today to start your streak!
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-8 fade-up" style="animation-delay:.25s">
+    <div class="glass stat-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <div class="fw-semibold">Recent performance</div>
+          <div class="stat-label">Average of your last {{ last_three|length|default:3 }} quiz score{{ last_three|length|pluralize }}</div>
+        </div>
+        <div class="stat-value">{% if last_three_avg is not None %}{{ last_three_avg|floatformat:1 }}%{% else %}&mdash;{% endif %}</div>
+      </div>
+
+      <div class="progress my-3" role="progressbar" aria-label="Average of last 3 quiz scores"
+           aria-valuenow="{{ last_three_avg|default:0|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar progress-bar-gradient" data-width="{{ last_three_avg|default:0|floatformat:2 }}" style="width:0%"></div>
+      </div>
+
+      {% if last_three %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for r in last_three %}
+            <a href="{% url 'quizzes:result' r.attempt_id %}" class="badge badge-glass rounded-pill px-3 py-2 text-decoration-none text-white">
+              <i class="bi {{ r.attempt.category.icon_class }} me-1"></i>{{ r.attempt.category.name }}: {{ r.percentage|floatformat:0 }}%
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted-glass small mb-0">No quizzes yet — your progress bar fills up as you complete quizzes.</p>
+      {% endif %}
+
+      <div class="row text-center mt-4 g-2">
+        <div class="col-6">
+          <div class="fw-bold fs-5">{{ my_quizzes }}</div>
+          <div class="stat-label">Quizzes completed</div>
+        </div>
+        <div class="col-6">
+          <div class="fw-bold fs-5">{{ my_certificates }}</div>
+          <div class="stat-label">Certificates earned</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 g-lg-4">
+  {# ---------- Recent attempts ---------- #}
+  <div class="col-12 col-lg-8 fade-up" style="animation-delay:.3s">
+    <div class="glass glass-pad h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-semibold mb-0">Recent attempts</h2>
+        <a href="{% url 'accounts:profile' %}" class="small">View full report <i class="bi bi-arrow-right"></i></a>
+      </div>
+      {% if recent_results %}
+        <div class="table-responsive">
+          <table class="table table-glass table-hover align-middle">
+            <thead><tr><th>Quiz</th><th>Score</th><th>%</th><th class="d-none d-sm-table-cell">Date</th><th></th></tr></thead>
+            <tbody>
+              {% for r in recent_results %}
+                <tr>
+                  <td><i class="bi {{ r.attempt.category.icon_class }} me-2"></i>{{ r.attempt.category.name }}</td>
+                  <td>{{ r.score }}/{{ r.total_questions }}</td>
+                  <td class="{% if r.percentage >= 90 %}text-success-soft{% elif r.percentage < 50 %}text-danger-soft{% endif %} fw-semibold">{{ r.percentage|floatformat:1 }}%</td>
+                  <td class="d-none d-sm-table-cell text-muted-glass small">{{ r.completed_at|date:"M j, H:i" }}</td>
+                  <td class="text-end"><a href="{% url 'quizzes:result' r.attempt_id %}" class="btn btn-glass btn-sm">Review</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-4">
+          <i class="bi bi-journal-check fs-1 text-muted-glass"></i>
+          <p class="text-muted-glass mt-2 mb-3">You haven't taken any quizzes yet.</p>
+          <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-gradient">Browse quizzes</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ---------- Recommended ---------- #}
+  <div class="col-12 col-lg-4 fade-up" style="animation-delay:.35s">
+    <div class="glass glass-pad h-100 d-flex flex-column">
+      <h2 class="h5 fw-semibold mb-3">Recommended for you</h2>
+      {% if interest %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="stat-icon bg-icon-teal"><i class="bi {{ interest.icon_class }}"></i></div>
+          <div>
+            <div class="fw-semibold">{{ interest.name }}</div>
+            <div class="stat-label">Your area of interest</div>
+          </div>
+        </div>
+        <p class="text-muted-glass small flex-grow-1">{{ interest.description }}</p>
+        <a href="{% url 'quizzes:quiz_list' %}?category={{ interest.slug }}" class="btn btn-glass w-100">Practice {{ interest.name }}</a>
+      {% else %}
+        <p class="text-muted-glass small flex-grow-1">Explore all 8 subjects and find your favourite.</p>
+        <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-glass w-100">Explore quizzes</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Animate progress bars from 0 to their target width.
+  window.addEventListener("load", () => {
+    document.querySelectorAll(".progress-bar[data-width]").forEach((bar) => {
+      bar.style.transition = "width 1s ease";
+      requestAnimationFrame(() => { bar.style.width = Math.min(100, parseFloat(bar.dataset.width) || 0) + "%"; });
+    });
+  });
+</script>
+{% endblock %}

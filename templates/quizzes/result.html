@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Results · {{ attempt.category.name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  {# ---------- Score summary ---------- #}
+  <div class="col-12 col-lg-4">
+    <div class="glass glass-pad text-center fade-up sticky-lg-top" style="top: 5.5rem; z-index: 1;">
+      <div class="small text-muted-glass mb-1"><i class="bi {{ attempt.category.icon_class }} me-1"></i>{{ attempt.category.name }}</div>
+      <h1 class="h4 fw-bold mb-4">
+        {% if result.percentage >= 90 %}Outstanding!{% elif result.percentage >= 70 %}Great job!{% elif result.percentage >= 50 %}Good effort!{% else %}Keep practising!{% endif %}
+      </h1>
+
+      <div class="score-ring mb-4" id="scoreRing" data-pct="{{ result.percentage|floatformat:2 }}"
+           style="--ring-color: {% if result.percentage >= 90 %}#4ade80{% elif result.percentage >= 50 %}#7c9cff{% else %}#f87171{% endif %};">
+        <div class="score-ring-inner">
+          <div>
+            <div class="score-ring-value">{{ result.percentage|floatformat:1 }}%</div>
+            <div class="small text-muted-glass">score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mb-4">
+        <div class="col-4">
+          <div class="glass p-2">
+            <div class="fw-bold fs-5">{{ result.score }}/{{ result.total_questions }}</div>
+            <div class="stat-label small">Raw score</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="glass p-2">
+            <div class="fw-bold fs-5 text-success-soft">{{ result.score }}</div>
+            <div class="stat-label small">Correct</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="glass p-2">
+            <div class="fw-bold fs-5 text-danger-soft">{{ result.incorrect }}</div>
+            <div class="stat-label small">Incorrect</div>
+          </div>
+        </div>
+      </div>
+      {% if unanswered %}
+        <p class="small text-warning-soft mb-3"><i class="bi bi-dash-circle me-1"></i>{{ unanswered }} question{{ unanswered|pluralize }} left unanswered</p>
+      {% endif %}
+
+      {% if certificate %}
+        <div class="glass cert-banner p-3 mb-3 text-start d-flex align-items-center gap-3">
+          <i class="bi bi-award-fill fs-2 text-warning-soft"></i>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">Certificate earned!</div>
+            <div class="small text-muted-glass">You scored 90% or higher.</div>
+          </div>
+        </div>
+        <a href="{% url 'quizzes:certificate' certificate.certificate_id %}" class="btn btn-gradient w-100 mb-2">
+          <i class="bi bi-patch-check me-1"></i>View certificate
+        </a>
+      {% else %}
+        <p class="small text-muted-glass mb-3">Score 90% or more to earn a certificate.</p>
+      {% endif %}
+
+      <form method="post" action="{% url 'quizzes:start_quiz' %}" class="mb-2">
+        {% csrf_token %}
+        <input type="hidden" name="category_id" value="{{ attempt.category_id }}">
+        <input type="hidden" name="num_questions" value="{{ attempt.num_questions }}">
+        <button type="submit" class="btn btn-glass w-100"><i class="bi bi-arrow-repeat me-1"></i>Retake with new questions</button>
+      </form>
+      <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-glass w-100"><i class="bi bi-grid me-1"></i>All quizzes</a>
+
+      <div class="small text-muted-glass mt-3">Completed {{ result.completed_at|date:"M j, Y · H:i" }}</div>
+    </div>
+  </div>
+
+  {# ---------- Answer breakdown ---------- #}
+  <div class="col-12 col-lg-8">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 fade-up">
+      <h2 class="h5 fw-semibold mb-0">Answer breakdown</h2>
+      <div class="filter-pills d-flex gap-2" role="group" aria-label="Filter answers">
+        <button type="button" class="btn btn-glass btn-sm active" data-answer-filter="all">All ({{ breakdown|length }})</button>
+        <button type="button" class="btn btn-glass btn-sm" data-answer-filter="correct"><i class="bi bi-check-lg text-success-soft"></i> Correct ({{ result.score }})</button>
+        <button type="button" class="btn btn-glass btn-sm" data-answer-filter="wrong"><i class="bi bi-x-lg text-danger-soft"></i> Incorrect ({{ result.incorrect }})</button>
+      </div>
+    </div>
+
+    {% for item in breakdown %}
+      <div class="glass answer-item mb-3 fade-up {% if item.is_correct %}is-correct{% else %}is-wrong{% endif %}"
+           data-answer="{% if item.is_correct %}correct{% else %}wrong{% endif %}"
+           style="animation-delay:calc({{ forloop.counter0 }} * 30ms)">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <div class="question-number mb-1">Question {{ item.number }}</div>
+            <div class="fw-medium">{{ item.question.question_text }}</div>
+          </div>
+          {% if item.is_correct %}
+            <span class="badge rounded-pill text-bg-success flex-shrink-0"><i class="bi bi-check-lg"></i> Correct</span>
+          {% elif item.selected %}
+            <span class="badge rounded-pill text-bg-danger flex-shrink-0"><i class="bi bi-x-lg"></i> Incorrect</span>
+          {% else %}
+            <span class="badge rounded-pill text-bg-warning flex-shrink-0"><i class="bi bi-dash-lg"></i> Skipped</span>
+          {% endif %}
+        </div>
+
+        <div class="row g-2">
+          {% for letter, text in item.options %}
+            <div class="col-12 col-md-6">
+              <div class="answer-option d-flex align-items-center gap-2
+                          {% if letter == item.question.correct_option %}correct{% elif letter == item.selected %}wrong{% endif %}">
+                <span class="option-letter" style="width:1.6rem;height:1.6rem;font-size:.8rem;">{{ letter }}</span>
+                <span class="flex-grow-1">{{ text }}</span>
+                {% if letter == item.question.correct_option %}<i class="bi bi-check-circle-fill text-success-soft" title="Correct answer"></i>{% endif %}
+                {% if letter == item.selected and not item.is_correct %}<i class="bi bi-x-circle-fill text-danger-soft" title="Your answer"></i>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if not item.is_correct %}
+          <div class="small mt-3 text-muted-glass">
+            Your answer: <strong class="text-white">{% if item.selected %}{{ item.selected }}. {{ item.selected_text }}{% else %}not answered{% endif %}</strong>
+            &nbsp;·&nbsp; Correct answer: <strong class="text-success-soft">{{ item.question.correct_option }}. {{ item.question.correct_answer_text }}</strong>
+          </div>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="glass glass-pad text-center text-muted-glass">The questions from this attempt are no longer available.</div>
+    {% endfor %}
+    <div id="noAnswers" class="glass glass-pad text-center text-muted-glass d-none">Nothing to show for this filter.</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (() => {
+    // Animate the score ring.
+    const ring = document.getElementById("scoreRing");
+    const target = parseFloat(ring.dataset.pct) || 0;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { ring.style.setProperty("--pct", target); }
+    else {
+      const t0 = performance.now();
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / 900);
+        ring.style.setProperty("--pct", (target * (1 - Math.pow(1 - p, 3))).toFixed(2));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    // Filter correct / incorrect answers.
+    const buttons = document.querySelectorAll("[data-answer-filter]");
+    const items = document.querySelectorAll("[data-answer]");
+    const empty = document.getElementById("noAnswers");
+    buttons.forEach((btn) => btn.addEventListener("click", () => {
+      buttons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const f = btn.dataset.answerFilter;
+      let shown = 0;
+      items.forEach((el) => {
+        const show = f === "all" || el.dataset.answer === f;
+        el.classList.toggle("d-none", !show);
+        if (show) shown++;
+      });
+      empty.classList.toggle("d-none", shown > 0 || items.length === 0);
+    }));
+  })();
+</script>
+{% endblock %}

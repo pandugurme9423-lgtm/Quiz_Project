@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}My Report{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4 fade-up">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Performance report</h1>
+    <p class="text-muted-glass mb-0">Your profile, attempt history, and certificates.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <a href="{% url 'accounts:download_report' %}" class="btn btn-gradient"><i class="bi bi-filetype-csv me-1"></i>Download report (CSV)</a>
+    <button type="button" class="btn btn-glass" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print / Save as PDF</button>
+  </div>
+</div>
+
+<div class="row g-3 g-lg-4 mb-4">
+  {# ---------- Profile card ---------- #}
+  <div class="col-12 col-lg-4 fade-up">
+    <div class="glass glass-pad h-100">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="auth-icon m-0"><i class="bi bi-person"></i></div>
+        <div class="text-break">
+          <div class="fw-semibold fs-5">{{ user.full_name }}</div>
+          <div class="small text-muted-glass">{{ user.email }}</div>
+        </div>
+      </div>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted-glass fw-normal">Area of interest</dt>
+        <dd class="col-7 text-end">{% if user.area_of_interest %}<i class="bi {{ user.area_of_interest.icon_class }} me-1"></i>{{ user.area_of_interest.name }}{% else %}&mdash;{% endif %}</dd>
+        <dt class="col-5 text-muted-glass fw-normal">Member since</dt>
+        <dd class="col-7 text-end">{{ user.date_joined|date:"M j, Y" }}</dd>
+        <dt class="col-5 text-muted-glass fw-normal">Current streak</dt>
+        <dd class="col-7 text-end"><i class="bi bi-fire text-warning-soft me-1"></i>{{ user.active_streak }} day{{ user.active_streak|pluralize }}</dd>
+        <dt class="col-5 text-muted-glass fw-normal">Last quiz</dt>
+        <dd class="col-7 text-end mb-0">{{ user.last_quiz_date|date:"M j, Y"|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  {# ---------- Summary stats ---------- #}
+  <div class="col-12 col-lg-8">
+    <div class="row g-3 g-lg-4 h-100">
+      <div class="col-6 col-md-3 fade-up" style="animation-delay:.05s">
+        <div class="glass stat-card text-center">
+          <div class="stat-value">{{ summary.attempts }}</div>
+          <div class="stat-label">Quizzes taken</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3 fade-up" style="animation-delay:.1s">
+        <div class="glass stat-card text-center">
+          <div class="stat-value">{% if summary.avg is not None %}{{ summary.avg|floatformat:1 }}%{% else %}&mdash;{% endif %}</div>
+          <div class="stat-label">Average score</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3 fade-up" style="animation-delay:.15s">
+        <div class="glass stat-card text-center">
+          <div class="stat-value">{% if summary.best is not None %}{{ summary.best|floatformat:1 }}%{% else %}&mdash;{% endif %}</div>
+          <div class="stat-label">Best score</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3 fade-up" style="animation-delay:.2s">
+        <div class="glass stat-card text-center">
+          <div class="stat-value">{{ certificates|length }}</div>
+          <div class="stat-label">Certificates</div>
+        </div>
+      </div>
+
+      <div class="col-12 fade-up" style="animation-delay:.25s">
+        <div class="glass glass-pad h-100">
+          <h2 class="h6 fw-semibold mb-3">Performance by subject</h2>
+          {% for row in by_category %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small mb-1">
+                <span><i class="bi {{ row.attempt__category__icon_class }} me-1"></i>{{ row.attempt__category__name }}
+                  <span class="text-muted-glass">· {{ row.attempts }} attempt{{ row.attempts|pluralize }} · best {{ row.best|floatformat:0 }}%</span></span>
+                <span class="fw-semibold">{{ row.avg|floatformat:1 }}%</span>
+              </div>
+              <div class="progress" style="--bs-progress-height:.55rem" role="progressbar" aria-label="{{ row.attempt__category__name }} average" aria-valuenow="{{ row.avg|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar progress-bar-gradient" style="width: {{ row.avg|floatformat:2 }}%"></div>
+              </div>
+            </div>
+          {% empty %}
+            <p class="text-muted-glass small mb-0">Complete a quiz to see your per-subject performance.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- Certificates ---------- #}
+{% if certificates %}
+<div class="glass glass-pad mb-4 fade-up">
+  <h2 class="h5 fw-semibold mb-3"><i class="bi bi-award-fill text-warning-soft me-2"></i>Certificates</h2>
+  <div class="row g-3">
+    {% for c in certificates %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <a href="{% url 'quizzes:certificate' c.certificate_id %}" class="glass cert-banner p-3 d-flex align-items-center gap-3 text-decoration-none text-white h-100">
+          <i class="bi {{ c.category.icon_class }} fs-3"></i>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">{{ c.category.name }}</div>
+            <div class="small text-muted-glass">{{ c.result.percentage|floatformat:1 }}% · {{ c.issued_at|date:"M j, Y" }}</div>
+          </div>
+          <i class="bi bi-chevron-right no-print"></i>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{# ---------- Attempt history ---------- #}
+<div class="glass glass-pad fade-up">
+  <h2 class="h5 fw-semibold mb-3">Attempt history</h2>
+  {% if results %}
+    <div class="table-responsive">
+      <table class="table table-glass table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Subject</th>
+            <th class="text-center">Score</th>
+            <th class="text-center">Percentage</th>
+            <th class="text-center">Certificate</th>
+            <th class="no-print"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+            <tr>
+              <td class="small text-nowrap">{{ r.completed_at|date:"M j, Y H:i" }}</td>
+              <td><i class="bi {{ r.attempt.category.icon_class }} me-2"></i>{{ r.attempt.category.name }}</td>
+              <td class="text-center">{{ r.score }}/{{ r.total_questions }}</td>
+              <td class="text-center fw-semibold {% if r.percentage >= 90 %}text-success-soft{% elif r.percentage < 50 %}text-danger-soft{% endif %}">{{ r.percentage|floatformat:1 }}%</td>
+              <td class="text-center">
+                {% if r.percentage >= 90 and r.certificate %}
+                  <a href="{% url 'quizzes:certificate' r.certificate.certificate_id %}" title="View certificate"><i class="bi bi-award-fill text-warning-soft"></i></a>
+                {% else %}<span class="text-muted-glass">&mdash;</span>{% endif %}
+              </td>
+              <td class="text-end no-print"><a href="{% url 'quizzes:result' r.attempt_id %}" class="btn btn-glass btn-sm">Review</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center py-4">
+      <i class="bi bi-clipboard-data fs-1 text-muted-glass"></i>
+      <p class="text-muted-glass mt-2 mb-3">No attempts yet.</p>
+      <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-gradient no-print">Take your first quiz</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

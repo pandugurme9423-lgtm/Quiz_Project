@@ -1,0 +1,13 @@
+<div class="mb-3">
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if icon %}
+    <div class="input-group">
+      <span class="input-group-text bg-transparent border-end-0" style="border-color: rgba(255,255,255,.2); border-radius: .8rem 0 0 .8rem;"><i class="bi {{ icon }}"></i></span>
+      {{ field }}
+    </div>
+  {% else %}
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+  {% if field.errors %}{{ field.errors }}{% endif %}
+</div>

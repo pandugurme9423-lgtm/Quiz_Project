@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+<div class="auth-wrap fade-up">
+  <div class="glass glass-pad">
+    <div class="text-center mb-4">
+      <div class="auth-icon"><i class="bi bi-box-arrow-in-right"></i></div>
+      <h1 class="h3 fw-bold mb-1">Welcome back</h1>
+      <p class="text-muted-glass mb-0">Log in to continue your learning streak.</p>
+    </div>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% if form.non_field_errors %}
+        <div class="alert alert-glass alert-error py-2 small">
+          {% for e in form.non_field_errors %}{{ e }}{% endfor %}
+        </div>
+      {% endif %}
+
+      {% include "partials/field.html" with field=form.username icon="bi-envelope" %}
+      {% include "partials/field.html" with field=form.password icon="bi-lock" %}
+
+      <div class="form-check mb-4">
+        {{ form.remember_me }}
+        <label class="form-check-label small" for="{{ form.remember_me.id_for_label }}">{{ form.remember_me.label }}</label>
+      </div>
+
+      <button type="submit" class="btn btn-gradient w-100 py-2">Log in</button>
+    </form>
+
+    <p class="text-center text-muted-glass small mt-4 mb-0">
+      New here? <a href="{% url 'accounts:signup' %}">Create a free account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

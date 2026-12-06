@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ attempt.category.name }} Quiz{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-9 col-xl-8">
+
+    <div class="glass glass-strong p-3 p-md-4 mb-4 quiz-header">
+      <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+        <div class="d-flex align-items-center gap-3">
+          <div class="stat-icon bg-icon-blue"><i class="bi {{ attempt.category.icon_class }}"></i></div>
+          <div>
+            <h1 class="h5 fw-semibold mb-0">{{ attempt.category.name }}</h1>
+            <div class="small text-muted-glass">{{ questions|length }} question{{ questions|length|pluralize }} · randomly selected</div>
+          </div>
+        </div>
+        <div class="text-end">
+          <div class="fw-semibold"><span id="answeredCount">0</span> / {{ questions|length }} answered</div>
+          <div class="small text-muted-glass"><i class="bi bi-stopwatch me-1"></i><span id="elapsed">0:00</span></div>
+        </div>
+      </div>
+      <div class="progress mt-3" role="progressbar" aria-label="Questions answered" aria-valuemin="0" aria-valuemax="{{ questions|length }}" aria-valuenow="0" id="answerProgress">
+        <div class="progress-bar progress-bar-gradient" style="width:0%"></div>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'quizzes:submit_quiz' attempt.pk %}" id="quizForm" data-total="{{ questions|length }}">
+      {% csrf_token %}
+
+      {% for q in questions %}
+        <div class="glass question-card mb-3" id="question-{{ forloop.counter }}" data-question
+             role="radiogroup" aria-labelledby="qtext-{{ q.id }}">
+          <div class="question-number mb-2">Question {{ forloop.counter }} of {{ questions|length }}</div>
+          <div class="question-text mb-3" id="qtext-{{ q.id }}">{{ q.question_text }}</div>
+          <div class="row g-2">
+            {% for letter, text in q.options %}
+              <div class="col-12 col-md-6">
+                <input type="radio" class="btn-check" name="q_{{ q.id }}" value="{{ letter }}"
+                       id="q{{ q.id }}_{{ letter }}" autocomplete="off">
+                <label class="option-tile h-100" for="q{{ q.id }}_{{ letter }}">
+                  <span class="option-letter">{{ letter }}</span>
+                  <span>{{ text }}</span>
+                </label>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+
+      <div class="glass p-3 p-md-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 mt-4">
+        <div class="small text-muted-glass" id="submitHint">Answer every question, then submit to see your score.</div>
+        <button type="submit" class="btn btn-gradient px-5 py-2" id="submitQuizBtn">
+          <i class="bi bi-send-check me-1"></i>Submit answers
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+{# Confirmation dialog for unanswered questions #}
+<div class="modal fade" id="unansweredModal" tabindex="-1" aria-labelledby="unansweredModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass glass-strong text-white">
+      <div class="modal-header border-0">
+        <h2 class="modal-title h5" id="unansweredModalLabel"><i class="bi bi-exclamation-triangle text-warning-soft me-2"></i>Unanswered questions</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        You have <strong id="unansweredCount">0</strong> unanswered question(s). Unanswered questions are marked incorrect.
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-glass" data-bs-dismiss="modal" id="reviewUnansweredBtn">Go back</button>
+        <button type="button" class="btn btn-gradient" id="confirmSubmitBtn">Submit anyway</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/take_quiz.js' %}"></script>
+{% endblock %}

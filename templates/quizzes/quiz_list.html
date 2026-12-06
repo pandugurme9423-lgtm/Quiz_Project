@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Quizzes{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4 fade-up">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Choose a quiz</h1>
+    <p class="text-muted-glass mb-0">Pick a subject, choose how many questions, and get a fresh random set every time.</p>
+  </div>
+  <div class="position-relative" style="min-width:260px">
+    <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-muted-glass"></i>
+    <input type="search" id="quizSearch" class="form-control ps-5" placeholder="Search subjects..." aria-label="Search subjects">
+  </div>
+</div>
+
+{# ---------- Category filter pills ---------- #}
+<div class="filter-pills d-flex flex-wrap gap-2 mb-4 fade-up" role="group" aria-label="Filter by category" style="animation-delay:.05s">
+  <button type="button" class="btn btn-glass {% if not active_slug %}active{% endif %}" data-filter="all">
+    <i class="bi bi-grid me-1"></i>All
+  </button>
+  {% for c in categories %}
+    <button type="button" class="btn btn-glass {% if active_slug == c.slug %}active{% endif %}" data-filter="{{ c.slug }}">
+      <i class="bi {{ c.icon_class }} me-1"></i>{{ c.name }}
+    </button>
+  {% endfor %}
+</div>
+
+{# ---------- Quiz card grid ---------- #}
+<div class="row g-3 g-lg-4" id="quizGrid">
+  {% for c in categories %}
+    <div class="col-12 col-sm-6 col-lg-4 col-xl-3 quiz-col fade-up" style="animation-delay:calc({{ forloop.counter0 }} * 60ms)"
+         data-category="{{ c.slug }}" data-name="{{ c.name|lower }} {{ c.description|lower }}">
+      <button type="button" class="glass quiz-card"
+              data-bs-toggle="offcanvas" data-bs-target="#quizDrawer" aria-controls="quizDrawer"
+              data-category-id="{{ c.id }}"
+              data-category-name="{{ c.name }}"
+              data-category-desc="{{ c.description }}"
+              data-category-icon="{{ c.icon_class }}"
+              data-question-count="{{ c.question_count }}"
+              {% if not c.question_count %}disabled{% endif %}>
+        <div class="d-flex justify-content-between align-items-start w-100">
+          <div class="quiz-icon"><i class="bi {{ c.icon_class }}"></i></div>
+          {% if user.area_of_interest_id == c.id %}
+            <span class="badge badge-recommended rounded-pill"><i class="bi bi-star-fill me-1"></i>Your interest</span>
+          {% endif %}
+        </div>
+        <h3 class="h6 fw-semibold mb-2">{{ c.name }}</h3>
+        <p class="quiz-desc mb-3">{{ c.description }}</p>
+        <div class="d-flex justify-content-between align-items-center w-100 quiz-meta">
+          <span><i class="bi bi-collection me-1"></i>{{ c.question_count }} question{{ c.question_count|pluralize }}</span>
+          <span class="fw-semibold text-white">{% if c.question_count %}Start <i class="bi bi-arrow-right"></i>{% else %}Coming soon{% endif %}</span>
+        </div>
+      </button>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="glass glass-pad text-center">
+        <i class="bi bi-inbox fs-1 text-muted-glass"></i>
+        <p class="text-muted-glass mt-2 mb-0">No quizzes yet. Run <code>python manage.py seed_quizzes</code> to add the sample subjects.</p>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<div id="noResults" class="glass glass-pad text-center mt-3 d-none">
+  <i class="bi bi-search fs-2 text-muted-glass"></i>
+  <p class="text-muted-glass mt-2 mb-0">No subjects match your search.</p>
+</div>
+
+{# ---------- Slide-in drawer (Bootstrap Offcanvas) ---------- #}
+<div class="offcanvas offcanvas-end offcanvas-glass" tabindex="-1" id="quizDrawer" aria-labelledby="quizDrawerLabel">
+  <div class="offcanvas-header border-bottom" style="border-color: var(--glass-border) !important;">
+    <div class="d-flex align-items-center gap-3">
+      <div class="stat-icon bg-icon-blue"><i class="bi bi-question-circle" id="drawerIcon"></i></div>
+      <div>
+        <div class="small text-muted-glass">Configure your quiz</div>
+        <h2 class="offcanvas-title h5 fw-semibold mb-0" id="quizDrawerLabel">Quiz</h2>
+      </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column">
+    <p class="text-muted-glass small" id="drawerDesc"></p>
+
+    <form method="post" action="{% url 'quizzes:start_quiz' %}" id="startQuizForm" class="d-flex flex-column flex-grow-1">
+      {% csrf_token %}
+      <input type="hidden" name="category_id" id="drawerCategoryId">
+
+      <div class="glass p-4 text-center mb-4">
+        <label for="numQuestionsRange" class="form-label text-muted-glass mb-2">Number of questions</label>
+        <div class="drawer-count" id="drawerCountDisplay" aria-live="polite">10</div>
+        <input type="range" class="form-range mt-3" id="numQuestionsRange"
+               min="{{ min_questions }}" max="{{ max_questions }}" value="10" step="1">
+        <div class="d-flex justify-content-between small text-muted-glass">
+          <span>{{ min_questions }}</span><span id="drawerRangeMax">{{ max_questions }}</span>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="numQuestionsInput" class="form-label">Or type an exact number ({{ min_questions }}–<span id="drawerInputMax">{{ max_questions }}</span>)</label>
+        <input type="number" class="form-control" id="numQuestionsInput" name="num_questions"
+               min="{{ min_questions }}" max="{{ max_questions }}" value="10" required>
+      </div>
+
+      <div class="quick-picks d-flex flex-wrap gap-2 mb-3" aria-label="Quick picks">
+        <button type="button" class="btn btn-glass btn-sm" data-pick="5">5</button>
+        <button type="button" class="btn btn-glass btn-sm" data-pick="10">10</button>
+        <button type="button" class="btn btn-glass btn-sm" data-pick="15">15</button>
+        <button type="button" class="btn btn-glass btn-sm" data-pick="25">25</button>
+        <button type="button" class="btn btn-glass btn-sm" data-pick="max">Max</button>
+      </div>
+
+      <div class="small text-muted-glass mb-4" id="drawerAvailability"></div>
+
+      <ul class="list-unstyled small text-muted-glass mb-4">
+        <li class="mb-1"><i class="bi bi-shuffle me-2"></i>Questions are randomly sampled for every attempt</li>
+        <li class="mb-1"><i class="bi bi-lightning-charge me-2"></i>Instant scoring with an answer breakdown</li>
+        <li><i class="bi bi-award me-2"></i>Score 90% or more to earn a certificate</li>
+      </ul>
+
+      <button type="submit" class="btn btn-gradient w-100 py-2 mt-auto" id="startQuizBtn">
+        <i class="bi bi-play-fill me-1"></i>Start quiz
+      </button>
+    </form>
+  </div>
+</div>
+
+{{ max_questions|json_script:"maxQuestions" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/quiz_list.js' %}"></script>
+{% endblock %}
